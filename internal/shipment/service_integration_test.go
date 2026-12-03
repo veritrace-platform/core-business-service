@@ -272,16 +272,22 @@ func TestHoldersShipOnward(t *testing.T) {
 
 func TestAssignCarrierAndDriver(t *testing.T) {
 	w := newWorld(t)
+	for id, name := range map[uuid.UUID]string{w.ownDriver.UserID: "Own Driver", w.carrierDriver.UserID: "Carrier Driver"} {
+		if _, err := w.db.Owner.Exec(t.Context(), `UPDATE core.users SET full_name = $2 WHERE id = $1`, id, name); err != nil {
+			t.Fatal(err)
+		}
+	}
 	req := w.request(100)
 	req.CarrierTenantCode, req.DriverUserID = "", &w.ownDriver.UserID
 	inHouse, err := w.svc.Create(t.Context(), w.ownerManager, req)
-	if err != nil || inHouse.CarrierTenantID != w.owner.ID || inHouse.AssignedDriverID == nil || *inHouse.AssignedDriverID != w.ownDriver.UserID {
+	if err != nil || inHouse.CarrierTenantID != w.owner.ID || inHouse.AssignedDriverID == nil || *inHouse.AssignedDriverID != w.ownDriver.UserID ||
+		!named(inHouse.AssignedDriverName, "Own Driver") {
 		t.Fatalf("in-house shipment = %+v, %v", inHouse, err)
 	}
 
 	// Outsourcing to a carrier releases the owner's driver.
 	outsourced, err := w.svc.AssignCarrier(t.Context(), w.ownerManager, inHouse.ID, w.carrier.Code)
-	if err != nil || outsourced.CarrierTenantID != w.carrier.ID || outsourced.AssignedDriverID != nil {
+	if err != nil || outsourced.CarrierTenantID != w.carrier.ID || outsourced.AssignedDriverID != nil || outsourced.AssignedDriverName != nil {
 		t.Fatalf("AssignCarrier() = %+v, %v", outsourced, err)
 	}
 	carriers := 0
@@ -311,8 +317,19 @@ func TestAssignCarrierAndDriver(t *testing.T) {
 		t.Errorf("another tenant's driver: error = %v, want an invalid driver_user_id", err)
 	}
 	assigned, err := w.svc.AssignDriver(t.Context(), w.carrierManager, inHouse.ID, w.carrierDriver.UserID)
-	if err != nil || assigned.AssignedDriverID == nil || *assigned.AssignedDriverID != w.carrierDriver.UserID {
+	if err != nil || assigned.AssignedDriverID == nil || *assigned.AssignedDriverID != w.carrierDriver.UserID ||
+		!named(assigned.AssignedDriverName, "Carrier Driver") {
 		t.Fatalf("AssignDriver() = %+v, %v", assigned, err)
+	}
+	// The other participants see who carries the goods without reading the carrier's users, also in lists.
+	for _, p := range []identity.Principal{w.ownerManager, as(w.consignee.Admin)} {
+		if got, err := w.svc.Get(t.Context(), p, inHouse.ID); err != nil || !named(got.AssignedDriverName, "Carrier Driver") {
+			t.Errorf("tenant %s reads driver name %v, %v", p.TenantID, got.AssignedDriverName, err)
+		}
+	}
+	if page, err := w.svc.List(t.Context(), w.ownerManager, shipment.Filter{Limit: 10}); err != nil || len(page) == 0 ||
+		!named(page[0].AssignedDriverName, "Carrier Driver") {
+		t.Errorf("List() = %+v, %v", page, err)
 	}
 	if _, err := w.svc.AssignDriver(t.Context(), w.carrierManager, inHouse.ID, w.carrierDriver.UserID); err != nil {
 		t.Errorf("assigning the same driver again: %v", err)
@@ -435,4 +452,9 @@ func TestListsAndSummaries(t *testing.T) {
 	if rest, err := w.svc.Events(t.Context(), w.ownerManager, second.ID, event.Page{After: 1, Limit: 10}); err != nil || len(rest) != 1 || rest[0].Sequence != 2 {
 		t.Errorf("second page = %+v, %v", rest, err)
 	}
+}
+
+// named reports whether a snapshot name is set to want.
+func named(name *string, want string) bool {
+	return name != nil && *name == want
 }

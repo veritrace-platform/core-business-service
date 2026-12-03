@@ -61,27 +61,28 @@ type Facility struct {
 }
 
 // Shipment moves a quantity of one lot, as one logistic unit identified by its SSCC, from an origin to a
-// destination.
+// destination. The product, lot, origin, destination, participant, and driver name fields are snapshots.
 type Shipment struct {
-	ID                uuid.UUID             `json:"id"`
-	SSCC              string                `json:"sscc"`
-	Status            policy.ShipmentStatus `json:"status"`
-	Quantity          int                   `json:"quantity"`
-	Lot               LotRef                `json:"lot"`
-	Product           ProductRef            `json:"product"`
-	Origin            Facility              `json:"origin"`
-	Destination       Facility              `json:"destination"`
-	OwnerTenantID     uuid.UUID             `json:"owner_tenant_id"`
-	CarrierTenantID   uuid.UUID             `json:"carrier_tenant_id"`
-	ConsigneeTenantID uuid.UUID             `json:"consignee_tenant_id"`
-	AssignedDriverID  *uuid.UUID            `json:"assigned_driver_id"`
-	Participants      []Participant         `json:"participants"`
-	PickedUpAt        *time.Time            `json:"picked_up_at"`
-	DeliveredAt       *time.Time            `json:"delivered_at"`
-	CancelledAt       *time.Time            `json:"cancelled_at"`
-	RecalledAt        *time.Time            `json:"recalled_at"`
-	CreatedAt         time.Time             `json:"created_at"`
-	UpdatedAt         time.Time             `json:"updated_at"`
+	ID                 uuid.UUID             `json:"id"`
+	SSCC               string                `json:"sscc"`
+	Status             policy.ShipmentStatus `json:"status"`
+	Quantity           int                   `json:"quantity"`
+	Lot                LotRef                `json:"lot"`
+	Product            ProductRef            `json:"product"`
+	Origin             Facility              `json:"origin"`
+	Destination        Facility              `json:"destination"`
+	OwnerTenantID      uuid.UUID             `json:"owner_tenant_id"`
+	CarrierTenantID    uuid.UUID             `json:"carrier_tenant_id"`
+	ConsigneeTenantID  uuid.UUID             `json:"consignee_tenant_id"`
+	AssignedDriverID   *uuid.UUID            `json:"assigned_driver_id"`
+	AssignedDriverName *string               `json:"assigned_driver_name"`
+	Participants       []Participant         `json:"participants"`
+	PickedUpAt         *time.Time            `json:"picked_up_at"`
+	DeliveredAt        *time.Time            `json:"delivered_at"`
+	CancelledAt        *time.Time            `json:"cancelled_at"`
+	RecalledAt         *time.Time            `json:"recalled_at"`
+	CreatedAt          time.Time             `json:"created_at"`
+	UpdatedAt          time.Time             `json:"updated_at"`
 }
 
 // parties returns the caller's parts in the shipment, which the policy checks.
