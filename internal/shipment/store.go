@@ -401,7 +401,8 @@ func fromRow(row queries.GetShipmentRow) Shipment {
 			GeoFenceRadiusMeters: int(row.DestinationGeoFenceRadiusMeters),
 		},
 		OwnerTenantID: row.OwnerTenantID, CarrierTenantID: row.CarrierTenantID, ConsigneeTenantID: row.ConsigneeTenantID,
-		AssignedDriverID: row.AssignedDriverID, PickedUpAt: row.PickedUpAt, DeliveredAt: row.DeliveredAt,
+		AssignedDriverID: row.AssignedDriverID, AssignedDriverName: row.AssignedDriverName,
+		PickedUpAt: row.PickedUpAt, DeliveredAt: row.DeliveredAt,
 		CancelledAt: row.CancelledAt, RecalledAt: row.RecalledAt, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
 	}
 }

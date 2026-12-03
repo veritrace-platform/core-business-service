@@ -2330,7 +2330,8 @@ components:
       type: object
       description: |
         A quantity of one lot moving as one logistic unit, identified by its SSCC. The product, lot, origin, and
-        destination fields are snapshots taken when the shipment was created.
+        destination fields are snapshots taken when the shipment was created; the driver's name is taken when the
+        driver is assigned.
       required:
         - id
         - sscc
@@ -2344,6 +2345,7 @@ components:
         - carrier_tenant_id
         - consignee_tenant_id
         - assigned_driver_id
+        - assigned_driver_name
         - participants
         - picked_up_at
         - delivered_at
@@ -2410,6 +2412,11 @@ components:
           type: [string, "null"]
           format: uuid
           description: A user of the carrier.
+        assigned_driver_name:
+          type: [string, "null"]
+          description: |
+            The driver's full name when they were assigned, so that every participant can show who carries the
+            goods. `null` exactly when no driver is assigned.
         participants:
           type: array
           items:

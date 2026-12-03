@@ -186,6 +186,7 @@ SELECT
     consignee_tenant_id,
     carrier_tenant_id,
     assigned_driver_id,
+    assigned_driver_name,
     status,
     picked_up_at,
     delivered_at,
@@ -226,6 +227,7 @@ type GetShipmentRow struct {
 	ConsigneeTenantID               uuid.UUID
 	CarrierTenantID                 uuid.UUID
 	AssignedDriverID                *uuid.UUID
+	AssignedDriverName              *string
 	Status                          string
 	PickedUpAt                      *time.Time
 	DeliveredAt                     *time.Time
@@ -267,6 +269,7 @@ func (q *Queries) GetShipment(ctx context.Context, id uuid.UUID) (GetShipmentRow
 		&i.ConsigneeTenantID,
 		&i.CarrierTenantID,
 		&i.AssignedDriverID,
+		&i.AssignedDriverName,
 		&i.Status,
 		&i.PickedUpAt,
 		&i.DeliveredAt,
@@ -360,6 +363,7 @@ INSERT INTO core.shipments (
     consignee_tenant_id,
     carrier_tenant_id,
     assigned_driver_id,
+    assigned_driver_name,
     created_by,
     created_at,
     updated_at
@@ -392,6 +396,8 @@ VALUES (
     $25,
     $26,
     $27,
+    -- The driver is one of the caller's users, checked before the insert.
+    (SELECT u.full_name FROM core.users u WHERE u.id = $27),
     $28,
     $29,
     $29
@@ -544,6 +550,7 @@ SELECT
     s.consignee_tenant_id,
     s.carrier_tenant_id,
     s.assigned_driver_id,
+    s.assigned_driver_name,
     s.status,
     s.picked_up_at,
     s.delivered_at,
@@ -606,6 +613,7 @@ type ListShipmentsRow struct {
 	ConsigneeTenantID               uuid.UUID
 	CarrierTenantID                 uuid.UUID
 	AssignedDriverID                *uuid.UUID
+	AssignedDriverName              *string
 	Status                          string
 	PickedUpAt                      *time.Time
 	DeliveredAt                     *time.Time
@@ -661,6 +669,7 @@ func (q *Queries) ListShipments(ctx context.Context, arg ListShipmentsParams) ([
 			&i.ConsigneeTenantID,
 			&i.CarrierTenantID,
 			&i.AssignedDriverID,
+			&i.AssignedDriverName,
 			&i.Status,
 			&i.PickedUpAt,
 			&i.DeliveredAt,
@@ -759,6 +768,7 @@ SELECT
     consignee_tenant_id,
     carrier_tenant_id,
     assigned_driver_id,
+    assigned_driver_name,
     status,
     picked_up_at,
     delivered_at,
@@ -800,6 +810,7 @@ type LockShipmentRow struct {
 	ConsigneeTenantID               uuid.UUID
 	CarrierTenantID                 uuid.UUID
 	AssignedDriverID                *uuid.UUID
+	AssignedDriverName              *string
 	Status                          string
 	PickedUpAt                      *time.Time
 	DeliveredAt                     *time.Time
@@ -841,6 +852,7 @@ func (q *Queries) LockShipment(ctx context.Context, id uuid.UUID) (LockShipmentR
 		&i.ConsigneeTenantID,
 		&i.CarrierTenantID,
 		&i.AssignedDriverID,
+		&i.AssignedDriverName,
 		&i.Status,
 		&i.PickedUpAt,
 		&i.DeliveredAt,
@@ -936,7 +948,8 @@ func (q *Queries) SetCancelled(ctx context.Context, arg SetCancelledParams) erro
 const setCarrier = `-- name: SetCarrier :exec
 UPDATE core.shipments
 SET carrier_tenant_id = $1,
-    assigned_driver_id = NULL
+    assigned_driver_id = NULL,
+    assigned_driver_name = NULL
 WHERE id = $2
 `
 
@@ -951,9 +964,11 @@ func (q *Queries) SetCarrier(ctx context.Context, arg SetCarrierParams) error {
 }
 
 const setDriver = `-- name: SetDriver :exec
-UPDATE core.shipments
-SET assigned_driver_id = $1
-WHERE id = $2
+UPDATE core.shipments s
+SET assigned_driver_id = $1,
+    -- The driver is one of the caller's users, checked before the update.
+    assigned_driver_name = (SELECT u.full_name FROM core.users u WHERE u.id = $1)
+WHERE s.id = $2
 `
 
 type SetDriverParams struct {

@@ -110,6 +110,7 @@ INSERT INTO core.shipments (
     consignee_tenant_id,
     carrier_tenant_id,
     assigned_driver_id,
+    assigned_driver_name,
     created_by,
     created_at,
     updated_at
@@ -142,6 +143,8 @@ VALUES (
     sqlc.arg(consignee_tenant_id),
     sqlc.arg(carrier_tenant_id),
     sqlc.narg(assigned_driver_id),
+    -- The driver is one of the caller's users, checked before the insert.
+    (SELECT u.full_name FROM core.users u WHERE u.id = sqlc.narg(assigned_driver_id)),
     sqlc.arg(created_by),
     sqlc.arg(created_at),
     sqlc.arg(created_at)
@@ -195,6 +198,7 @@ SELECT
     consignee_tenant_id,
     carrier_tenant_id,
     assigned_driver_id,
+    assigned_driver_name,
     status,
     picked_up_at,
     delivered_at,
@@ -235,6 +239,7 @@ SELECT
     consignee_tenant_id,
     carrier_tenant_id,
     assigned_driver_id,
+    assigned_driver_name,
     status,
     picked_up_at,
     delivered_at,
@@ -276,6 +281,7 @@ SELECT
     s.consignee_tenant_id,
     s.carrier_tenant_id,
     s.assigned_driver_id,
+    s.assigned_driver_name,
     s.status,
     s.picked_up_at,
     s.delivered_at,
@@ -327,13 +333,16 @@ ORDER BY shipment_id, created_at, role;
 -- name: SetCarrier :exec
 UPDATE core.shipments
 SET carrier_tenant_id = sqlc.arg(carrier_tenant_id),
-    assigned_driver_id = NULL
+    assigned_driver_id = NULL,
+    assigned_driver_name = NULL
 WHERE id = sqlc.arg(id);
 
 -- name: SetDriver :exec
-UPDATE core.shipments
-SET assigned_driver_id = sqlc.arg(assigned_driver_id)
-WHERE id = sqlc.arg(id);
+UPDATE core.shipments s
+SET assigned_driver_id = sqlc.arg(assigned_driver_id),
+    -- The driver is one of the caller's users, checked before the update.
+    assigned_driver_name = (SELECT u.full_name FROM core.users u WHERE u.id = sqlc.arg(assigned_driver_id))
+WHERE s.id = sqlc.arg(id);
 
 -- name: SetCancelled :exec
 UPDATE core.shipments
